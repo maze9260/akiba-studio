@@ -33,7 +33,7 @@ export function initUI() {
   });
   const hint = document.createElement('div');
   hint.className = 'vp-hint';
-  hint.textContent = '拖拽旋转 · 滚轮缩放 · 右键平移 · [ ] 切换观景点';
+  hint.textContent = '拖曳旋轉 · 滾輪縮放 · 右鍵平移 · [ ] 切換觀景點';
   panel.appendChild(hint);
 
   wrap.append(panel, toggle);
