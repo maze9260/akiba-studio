@@ -213,7 +213,7 @@ export function bambooRow(parent, x0, z0, x1, z1, n, seed = 5, baseY = 0) {
   return g;
 }
 
-// Pine leaning over the pool
+// Pine leaning over the water
 export function pine(parent, x, y, z, leanX = 1, sc = 1) {
   const g = group(parent, x, y, z, 0, 'pine');
   const W = P.woodDark;

@@ -211,7 +211,7 @@ export function buildAtmosphere() {
   scene.add(bounce.target);
   atmo.sun = sun; atmo.hemi = hemi; atmo.fill = fill; atmo.bounce = bounce;
 
-  // --- warm gold light shafts from behind through the ginkgo onto courtyard & pool ---
+  // --- warm gold light shafts from behind through the ginkgo onto courtyard & garden ---
   addShaft(g, [-2.9, 9.4, -6.6], [0.95, 0.05, 0.45], 0.5, 1.35, 0xffc36a, 0.4, 1.0, 1.3);
   addShaft(g, [-1.3, 8.6, -6.2], [2.95, 0.06, 0.35], 0.34, 0.95, 0xffcf80, 0.32, 1.0, 2.7);
   addShaft(g, [-3.7, 7.4, 1.35], [0.2, 0.06, 7.25], 0.42, 1.2, 0xffc36a, 0.34, 1.0, 4.1);
@@ -249,16 +249,12 @@ export function buildAtmosphere() {
     atmo.dust = { geo, base, ph, mat, n: N };
   }
 
-  // --- caustic light patches (pool shimmer on water, rim, engawa, under-deck, eave & tatami) ---
+  // --- caustic light patches (engawa, under-deck, eave, tatami & the spring basin) ---
   {
     const texes = [causticTex(11), causticTex(23), causticTex(37)];
     const patches = [
       // x, y, z, w, h, mode, base, tex, color
-      [-1.6, 0.6, 13.2, 2.8, 1.9, 'up', 0.2, 0, 0xbfe8ff],
-      [2.7, 0.6, 12.3, 2.5, 1.8, 'up', 0.2, 1, 0xbfe8ff],
-      [3.4, 0.6, 8.3, 2.0, 2.0, 'up', 0.17, 2, 0xbfe8ff],
-      [-3.9, 0.67, 13.6, 1.9, 1.1, 'up', 0.17, 1, 0xfff0d0],
-      [4.1, 0.67, 9.6, 1.6, 1.2, 'up', 0.16, 0, 0xfff0d0],
+      [-2.85, 0.158, 7.25, 1.15, 1.15, 'up', 0.2, 0, 0xbfe8ff],
       [-6.9, 0.045, -4.4, 2.2, 4.6, 'up', 0.22, 2, 0xbfe8ff],
       [-8.6, 0.852, -0.5, 3.2, 1.2, 'up', 0.2, 0, 0xbfe8ff],
       [-10.1, 0.825, -2.75, 2.8, 1.8, 'up', 0.2, 1, 0xbfe8ff],
@@ -277,7 +273,7 @@ export function buildAtmosphere() {
     const st = starTex();
     const defs = [
       // x, y, z, size, color
-      [-1.9, 0.64, 10.4, 0.55, 0xffffff], [1.6, 0.64, 12.6, 0.65, 0xffffff], [3.2, 0.64, 9.1, 0.5, 0xffffff], [-0.3, 0.64, 8.2, 0.45, 0xffffff],
+      [-2.85, 0.165, 7.25, 0.44, 0xffffff],
       [3.05, 0.36, -4.32, 0.62, 0xe4f8ff], [-0.7, 0.22, 3.75, 0.4, 0xecfcff],
       [-11.35, 2.12, -4.75, 0.8, 0xc8ecff], [-6.62, 2.52, -0.05, 0.44, 0xffe8b0],
       [-8.5, 1.52, 13.95, 0.32, 0xffffff], [-1.9, 8.2, -5.8, 0.72, 0xffe9a8],

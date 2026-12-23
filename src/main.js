@@ -8,7 +8,7 @@ import { initTour, tourStart, tourApply, tourDuration, tourInfo } from './tour.j
 import { buildStudio } from './studio.js';
 import { buildInterior } from './interior.js';
 import { buildShrine } from './shrine.js';
-import { buildPool } from './pool.js';
+import { buildKinkaku } from './kinkaku.js';
 import { buildGarden } from './garden.js';
 import { buildAnimation } from './animation.js';
 import { optimizeStatics } from './optimize.js';
@@ -19,7 +19,7 @@ buildBase(scene);
 const studio = buildStudio(scene);
 buildInterior(studio);
 buildShrine(scene);
-buildPool(scene);
+buildKinkaku(scene);
 buildGarden(scene);
 buildAnimation(scene);
 optimizeStatics(scene, applyTime);

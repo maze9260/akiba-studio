@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { P, T, PLAT_Y, PLATEAU_Y, add, box, cyl, sph, cone, group, rng } from './core.js';
 import { S, studioRefs } from './studio.js';
-import { POOL, poolRefs } from './pool.js';
+import { KINKAKU } from './kinkaku.js';
 import { SHRINE } from './shrine.js';
 import { clamp, lerp, sstep, wrapAngle, gustAt, gustPulse, GUST_START } from './wind.js';
 
@@ -129,7 +129,7 @@ function updateCat(C, t, cam) {
   const tc = t + CAT.OFF;
   const u = ((tc % CAT.CYCLE) + CAT.CYCLE) % CAT.CYCLE;
   const loop = Math.floor(tc / CAT.CYCLE);
-  const poolFwdYaw = Math.atan2(POOL.cx - (-4.50), POOL.cz - 10.85);
+  const landmarkYaw = Math.atan2(KINKAKU.x - (-4.50), KINKAKU.z - 10.85);
 
   let mode, x = C.cx0, y = C.cy0, z = C.cz0, heading = C.napHeading, phase = 0, speedK = 0, pathS = 0, pathTotal = 1;
 
@@ -146,7 +146,7 @@ function updateCat(C, t, cam) {
   }
   else if (u < CAT.SIT_END) {
     mode = 'sit'; const e = C.outPath.pts[C.outPath.pts.length - 1];
-    x = e[0]; y = e[1]; z = e[2]; heading = poolFwdYaw; speedK = 0;
+    x = e[0]; y = e[1]; z = e[2]; heading = landmarkYaw; speedK = 0;
   }
   else if (u < CAT.BACK_END) {
     mode = 'walk'; const f = (u - CAT.SIT_END) / (CAT.BACK_END - CAT.SIT_END);
@@ -157,9 +157,9 @@ function updateCat(C, t, cam) {
     const a = pathAt(path, pathS - 0.15), b = pathAt(path, pathS + 0.35);
     heading = Math.atan2(b.x - a.x, b.z - a.z);
     speedK = 1;
-    // ease heading in from the pool-facing yaw at the very start
+    // ease heading in from the landmark-facing yaw at the very start
     const kIn = sstep(0, 0.5, u - CAT.SIT_END);
-    if (kIn < 1) heading = poolFwdYaw + wrapAngle(heading - poolFwdYaw) * kIn;
+    if (kIn < 1) heading = landmarkYaw + wrapAngle(heading - landmarkYaw) * kIn;
   }
   else { mode = 'settle'; }
 
@@ -228,16 +228,9 @@ function updateCat(C, t, cam) {
     legBL = legBR = 1.25; legFL = 0.18; legFR = 0.18;
     tailRX = 0.1; tailRY = 0.15; tailRZ = 1.15 + 0.14 * Math.sin(t * 1.5);
     tail2RX = 0.5; tail2RX += 0.12 * Math.sin(t * 1.5 + 0.6);
-    // watch floating leaves, else idly look around
-    let focusYaw = 0.28 * Math.sin(t * 0.55) + 0.1 * Math.sin(t * 1.3);
-    let focusPitch = 0.16 + 0.04 * Math.sin(t * 0.9);
-    const lf = poolRefs.leaves;
-    if (lf && lf.length) {
-      const l = lf[(Math.floor(t / 6) % lf.length + lf.length) % lf.length];
-      const wy = Math.atan2(l.x - x, l.z - z);
-      focusYaw = clamp(wrapAngle(wy - heading), -0.6, 0.6);
-      focusPitch = 0.2;
-    }
+    // gaze at the golden pavilion, idly scanning
+    let focusYaw = 0.24 * Math.sin(t * 0.55) + 0.08 * Math.sin(t * 1.3);
+    const focusPitch = -0.1 + 0.05 * Math.sin(t * 0.9);
     headRY = focusYaw; headRX = focusPitch;
     // paw at drifting leaves: several separate reaches
     const w1 = Math.max(0, Math.sin(t * 0.9 - 0.6));

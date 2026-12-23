@@ -14,7 +14,7 @@ export const VIEWPOINTS = [
   { id: 'ginkgo', name: '御神木與紅氈長凳', pos: [5.6, 7.0, 11.8], target: [-1.8, 5.9, -4.3], d: [8, 28], polar: [0.6, 1.5], azim: 0.8 },
   { id: 'stream', name: '溪、小橋與枯山水', pos: [-7.6, 5.4, 15.8], target: [-2.2, 0.8, 6.4], d: [5, 20], polar: [0.5, 1.5], azim: 0.7 },
   { id: 'garden', name: '庭門、盆景架與菊花台', pos: [-1.4, 5.6, 20.2], target: [-10.6, 1.2, 8.2], d: [7, 24], polar: [0.5, 1.5], azim: 0.8 },
-  { id: 'pool', name: '甜點水池', pos: [0.5, 6.4, 22.6], target: [0, 0.8, 10.4], d: [6, 22], polar: [0.45, 1.5], azim: 1.0 },
+  { id: 'kinkaku', name: '金閣寺', pos: [1.4, 5.2, 21.8], target: [0.2, 2.3, 10.5], d: [7, 26], polar: [0.45, 1.5], azim: 1.0 },
   { id: 'engawa', name: '檐廊與花攤', pos: [-8.2, 3.4, 9.4], target: [-10.8, 1.9, -0.8], d: [4, 15], polar: [0.7, 1.5], azim: 0.8 },
   { id: 'studio', name: '畫室全貌', pos: [-3.0, 11.2, 8.6], target: [-10.4, 2.6, -4.2], d: [6, 20], polar: [0.4, 1.35], azim: 0.6 },
   { id: 'orrery', name: '觀星球', pos: [-10.15, 2.5, -0.55], target: [-11.3, 2.25, -4.75], d: [2.5, 6], polar: [1.15, 1.5], azim: 0.5 },

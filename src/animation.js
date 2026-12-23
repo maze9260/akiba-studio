@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { P, T, PLAT_Y, PLATEAU_Y, add, group, instanced, basic, getGlowTex, rng, onUpdate, camera } from './core.js';
 import { S, studioRefs } from './studio.js';
-import { POOL, poolRefs } from './pool.js';
+import { KINKAKU, kinkakuRoofY, kinkakuRefs } from './kinkaku.js';
 import { gardenRefs } from './garden.js';
 import { shrineRefs } from './shrine.js';
 import { atmo } from './atmosphere.js';
@@ -17,8 +17,7 @@ const dummy = new THREE.Object3D();
 
 // gust travel direction (from the torii side across the garden to the studio)
 const WIND = { x: -0.55, z: -0.835 };
-const POOL_ENTRY = { x: -2.12, z: 7.42 }; // where the stream spills into the tart pond
-const TREES = [[-13.95, 13.1, 0.92], [-13.85, 7.5, 0.82], [-7.15, 13.3, 0.68], [-4.15, 2.35, 0.78], [13.9, 9.4, 0.88], [13.65, 13.3, 0.72]];
+const TREES = [[-13.95, 13.1, 0.92], [-13.85, 7.5, 0.82], [-7.15, 13.3, 0.68], [-4.15, 2.35, 0.78], [13.9, 9.4, 0.88], [13.65, 13.3, 0.72], [-3.35, 13.78, 0.62]];
 
 // ---------------- stream centre-line (mirrors garden.js STREAM_PTS) ----------------
 const STREAM_PTS = [
@@ -55,9 +54,9 @@ function surfaceAt(x, z) {
     const k = (S.ridgeZ - z) / (S.ridgeZ - S.backEaveZ);
     return { y: S.ridgeY - (S.ridgeY - S.backEaveY) * k + 0.12, kind: 'roof' };
   }
-  const r = Math.hypot(x - POOL.cx, z - POOL.cz);
-  if (r < 4.42 && z < 14.6) return { y: POOL.waterY + 0.045, kind: 'pool' };
-  if (r < 5.02 && z < 14.95) return { y: 0.64, kind: 'rim' };
+  const kr = kinkakuRoofY(x, z);
+  if (kr !== null) return { y: kr + 0.03, kind: 'roof' };
+  if (Math.hypot(x - KINKAKU.basin[0], z - KINKAKU.basin[1]) < 0.62) return { y: KINKAKU.basinY + 0.04, kind: 'basin' };
   if (x > -5.05 && x < 14.85 && z > -14.85 && z < -5.05) return { y: PLATEAU_Y + 0.04, kind: 'plateau' };
   if (x > -14.68 && x < -5.72 && z > -8.28 && z < 0.78) return { y: PLAT_Y + 0.04, kind: 'deck' };
   if (x > -8.75 && x < -6.15 && z > 7.0 && z < 12.4) return { y: 0.19, kind: 'sand' };
@@ -68,7 +67,7 @@ function surfaceAt(x, z) {
 function landFrom(x0, y0, z0, dx, dz) {
   let lx = x0 + dx, lz = z0 + dz;
   const s0 = surfaceAt(lx, lz);
-  if (s0.kind === 'roof' && y0 < s0.y + 0.5) {
+  if (s0.kind === 'roof' && lx > -14.975 && lx < -7.825 && lz > S.backEaveZ && lz < S.ridgeZ && y0 < s0.y + 0.5) {
     // blown out in front of the eave instead of settling unseen on the tiles
     lz = 0.95 + (Math.abs(x0 * 3.7 + z0 * 1.9) % 1) * 0.75;
   }
@@ -161,22 +160,23 @@ export function buildAnimation(scene) {
   };
   const leafMeshes = [LB.mapleA, LB.mapleB, LB.ginkgoA, LB.ginkgoB, LB.gustA, LB.gustB];
 
-  // ---------------- maple leaves: pool / stream / garden trees ----------------
+  // ---------------- maple leaves: spring basin / stream / garden trees ----------------
   const mapleLeaves = [];
-  const poolEventDefs = [];
+  const basinEventDefs = [];
   {
     const mr = rng(20261);
-    const poolSpots = [[-2.2, 11.5], [1.5, 12.3], [2.7, 9.7], [-0.7, 9.0]];
-    const poolY = POOL.waterY + 0.045;
+    const [bx, bz] = KINKAKU.basin;
+    const basinY = KINKAKU.basinY + 0.04;
+    const basinSpots = [[bx - 0.16, bz + 0.14], [bx + 0.18, bz - 0.15]];
     for (let i = 0; i < 28; i++) {
       const L = {
         i, im: i % 2 === 0 ? LB.mapleA : LB.mapleB,
-        mode: i < 4 ? 'pool' : i < 6 ? 'stream' : 'tree',
+        mode: i < 2 ? 'basin' : i < 4 ? 'stream' : 'tree',
         ph: mr() * 6.283,
       };
-      if (L.mode === 'pool') {
-        const [lx, lz] = poolSpots[i];
-        L.lx = lx; L.lz = lz; L.ly = poolY; L.landKind = 'pool';
+      if (L.mode === 'basin') {
+        const [lx, lz] = basinSpots[i];
+        L.lx = lx; L.lz = lz; L.ly = basinY; L.landKind = 'basin';
         L.fallT = 3.0 + mr() * 0.9;
         L.y0 = 2.5 + mr() * 0.9;
         const wx = 0.28 + mr() * 0.4, wz = -0.35 + mr() * 0.5;
@@ -189,11 +189,11 @@ export function buildAnimation(scene) {
         L.landDur = stay;
         L.P = L.fallT + stay + 0.7;
         L.off = mr() * L.P;
-        poolEventDefs.push({ P: L.P, t0: L.off + L.fallT, x: lx, z: lz });
+        basinEventDefs.push({ P: L.P, t0: L.off + L.fallT, x: lx, z: lz });
       } else if (L.mode === 'stream') {
-        const s0 = STREAM_LEN * (i === 4 ? 0.34 : 0.58);
+        const s0 = STREAM_LEN * (i === 2 ? 0.42 : 0.64);
         const pt = streamAt(s0);
-        L.s0 = s0; L.lx = pt.x; L.lz = pt.z; L.ly = 0.135; L.poolY = poolY; L.landKind = 'stream';
+        L.s0 = s0; L.lx = pt.x; L.lz = pt.z; L.ly = 0.135; L.basinY = basinY; L.landKind = 'stream';
         L.fallT = 2.6 + mr() * 0.8;
         L.y0 = 2.4 + mr() * 0.8;
         L.x0 = pt.x + 0.45 + mr() * 0.3;
@@ -201,12 +201,12 @@ export function buildAnimation(scene) {
         L.rad = 0.1 + mr() * 0.1;
         L.spinW = 1.7 + mr() * 1.3;
         L.entryAge = (STREAM_LEN - s0) / 0.62;
-        L.hop = 0.55; L.floatDur = 12.5;
+        L.hop = 0.5; L.floatDur = 10.5;
         L.landDur = L.entryAge + L.hop + L.floatDur;
         L.sc = 0.82 + mr() * 0.3;
         L.P = L.fallT + L.landDur + 0.65;
-        L.off = i === 4 ? 1.2 : 13.5;
-        poolEventDefs.push({ P: L.P, t0: L.off + L.fallT + L.entryAge + 0.27, x: POOL_ENTRY.x, z: POOL_ENTRY.z });
+        L.off = i === 2 ? 1.2 : 11.5;
+        basinEventDefs.push({ P: L.P, t0: L.off + L.fallT + L.entryAge + 0.25, x: bx, z: bz });
       } else {
         const tr = TREES[i % TREES.length];
         L.fallT = 3.0 + mr() * 1.4;
@@ -284,25 +284,17 @@ export function buildAnimation(scene) {
     }
   }
 
-  // ---------------- pool ripple rings (one per leaf splash event) ----------------
-  const poolRings = [];
+  // ---------------- basin ripple rings (one per leaf landing event) ----------------
+  const basinRings = [];
   {
-    const ringGeo = new THREE.TorusGeometry(1, 0.032, 5, 28);
-    for (const ev of poolEventDefs) {
+    const ringGeo = new THREE.TorusGeometry(1, 0.028, 5, 22);
+    for (const ev of basinEventDefs) {
       const mat = basic(0xf2fdff, { transparent: true, opacity: 0, depthWrite: false });
-      const m = add(anim, ringGeo, mat, ev.x, POOL.waterY + 0.035, ev.z, { rx: Math.PI / 2, ol: false, cast: false, recv: false });
+      const m = add(anim, ringGeo, mat, ev.x, KINKAKU.basinY + 0.022, ev.z, { rx: Math.PI / 2, ol: false, cast: false, recv: false });
       m.renderOrder = 4;
       m.visible = false;
-      poolRings.push({ m, mat, t0: ev.t0, P: ev.P, x: ev.x, z: ev.z });
+      basinRings.push({ m, mat, t0: ev.t0, P: ev.P, x: ev.x, z: ev.z });
     }
-  }
-  function poolEventAt(time) {
-    let best = null;
-    for (const r of poolRings) {
-      const age = mod(time - r.t0, r.P);
-      if (age < 8.5 && (!best || age < best.age)) best = { x: r.x, z: r.z, age };
-    }
-    return best;
   }
 
   // ---------------- steam & leaf-pile smoke wisps ----------------
@@ -331,9 +323,6 @@ export function buildAnimation(scene) {
   }
 
   // ---------------- capture rest poses ----------------
-  const sheenMat = poolRefs.sheen && poolRefs.sheen.children.length ? poolRefs.sheen.children[0].material : null;
-  for (const L of poolRefs.limes) L.baseRy = L.g.rotation.y;
-  for (const s of poolRefs.stars) { s.baseRy = s.m.rotation.y; s.baseY = s.m.position.y; }
   const mob = studioRefs.planetsMobile;
   const mobBaseY = mob.group.position.y;
 
@@ -446,23 +435,9 @@ export function buildAnimation(scene) {
   for (const s of shrineRefs.glows.stoneLantern) regGlow(s, 1.1);
   for (const lp of shrineRefs.sway.paperLanterns) regGlow(lp.children.find((c) => c.isSprite && c.userData.isLanternGlow), 1.0);
 
-  // ---------------- turtle orbit constants ----------------
-  const TU = {
-    A: { x: -1.15, z: 8.85, ry: 0.6 },
-    B: { x: -2.75, z: 10.4, ry: -1.1 },
-    C: { x: -2.05, z: 9.85 }, RX: 0.6, RZ: 0.45,
-    restY: POOL.waterY + 0.05, swimY: 0.335, P: 46,
-  };
-  TU.a0 = Math.atan2((TU.A.z - TU.C.z) / TU.RZ, (TU.A.x - TU.C.x) / TU.RX);
-  const tuEll = (a) => ({ x: TU.C.x + Math.cos(a) * TU.RX, z: TU.C.z + Math.sin(a) * TU.RZ });
-  const tuYaw = (a) => Math.atan2(-Math.sin(a) * TU.RX, Math.cos(a) * TU.RZ);
-  TU.W0 = tuEll(TU.a0);
-  TU.a1 = TU.a0 + Math.PI * 3;
-  TU.W1 = tuEll(TU.a1);
-
   // ---------------- dragonfly waypoints ----------------
   const DF = {
-    WP: [[3.15, 0.8, 12.35], [1.6, 1.25, 11.2], [5.75, 1.45, 10.2], [3.0, 1.0, 8.6], [-0.5, 1.05, 12.4], [2.05, 0.82, 13.02]],
+    WP: [[-2.85, 0.9, 7.25], [-3.9, 1.2, 12.2], [0.4, 1.65, 13.6], [4.35, 1.5, 12.9], [4.8, 1.7, 8.9], [-0.6, 1.15, 6.9]],
     TC: 18, SEG: 3, HOV: 2.2,
   };
   const dfHover = (i, tt) => {
@@ -475,36 +450,6 @@ export function buildAnimation(scene) {
   };
   const dfYaw = (i, tt) => 0.6 * Math.sin(tt * 0.8 + i * 1.4);
 
-  // koi schooling toward a landing leaf, with a slow scatter/regroup wave when the camera is close
-  function koiPos(k, time, ev, scare, cam) {
-    const a = k.ph + time * k.sp;
-    let x = k.cx + Math.cos(a) * k.rx;
-    let z = k.cz + Math.sin(a) * k.rz;
-    let y = k.y + 0.02 * Math.sin(time * 1.1 + k.ph);
-    if (ev) {
-      const w = sstep(0, 1.6, ev.age) * (1 - sstep(4.2, 7.5, ev.age)) * 0.72;
-      if (w > 0) {
-        const tx = ev.x + Math.cos(ev.age * 0.5 + k.ph) * 0.34;
-        const tz = ev.z + Math.sin(ev.age * 0.5 + k.ph) * 0.34;
-        x = lerp(x, tx, w);
-        z = lerp(z, tz, w);
-        y += 0.05 * w;
-      }
-    }
-    if (scare > 0) {
-      const dx = x - cam.x, dz = z - cam.z;
-      const dl = Math.hypot(dx, dz) || 1;
-      x += (dx / dl) * 1.25 * scare;
-      z += (dz / dl) * 1.25 * scare;
-      y -= 0.04 * scare;
-    }
-    const px = x - POOL.cx, pz = z - POOL.cz;
-    const pr = Math.hypot(px, pz);
-    if (pr > 3.85) { const s = 3.85 / pr; x = POOL.cx + px * s; z = POOL.cz + pz * s; }
-    if (z > 14.4) z = 14.4;
-    return { x, y, z };
-  }
-
   // ---------------- animals ----------------
   const animals = buildAnimals(scene);
 
@@ -512,13 +457,14 @@ export function buildAnimation(scene) {
   function update(t) {
     const cloud = atmo.cloud || 0;
 
-    // ---- pool water surface, glints, stream flow ----
-    poolRefs.water.position.y = POOL.waterY + 0.008 * Math.sin(t * 0.8);
-    poolRefs.waterMat.opacity = 0.42 + 0.03 * Math.sin(t * 0.6 + 1);
-    poolRefs.sheen.rotation.y = 0.07 * Math.sin(t * 0.23);
-    const shs = 1 + 0.03 * Math.sin(t * 0.7);
-    poolRefs.sheen.scale.set(shs, 1, shs);
-    if (sheenMat) sheenMat.opacity = clamp((0.42 + 0.16 * Math.sin(t * 0.9) + 0.1 * Math.sin(t * 2.1 + 0.7)) * (1 - 0.45 * cloud), 0.08, 0.9);
+    // ---- spring basin water, ripples, stream flow ----
+    if (kinkakuRefs.basinWaterMat) kinkakuRefs.basinWaterMat.opacity = 0.86 + 0.03 * Math.sin(t * 1.3 + 0.5);
+    for (const rp of kinkakuRefs.basinRipples) {
+      const k = mod(t * 0.42 + rp.ph, 1);
+      const sc = 0.1 + 0.6 * k;
+      rp.m.scale.set(sc, sc, 1);
+      rp.mat.opacity = 0.55 * (1 - k) * (1 - 0.4 * cloud);
+    }
 
     gardenRefs.stream.tex.offset.y = -((t * 0.35) % 1);
     gardenRefs.ripples.forEach((rp, i) => {
@@ -540,44 +486,6 @@ export function buildAnimation(scene) {
       swt.ripple.material.opacity = 0.7 * (1 - k);
     }
 
-    // ---- floating fruit ----
-    for (const L of poolRefs.limes) {
-      L.g.position.y = L.y + 0.01 * Math.sin(t * 0.9 + L.ph);
-      L.g.rotation.y = L.baseRy + L.spin * t;
-      L.g.rotation.x = 0.018 * Math.sin(t * 0.8 + L.ph);
-      L.g.rotation.z = 0.018 * Math.cos(t * 0.7 + L.ph * 1.3);
-    }
-    for (const s of poolRefs.stars) {
-      s.m.rotation.y = s.baseRy + 0.14 * Math.sin(t * 0.35 + s.ph);
-      s.m.position.y = s.baseY + 0.012 * Math.sin(t * 1.0 + s.ph);
-    }
-    for (const b of poolRefs.berries) b.m.position.y = b.y + 0.015 * Math.sin(t * 1.1 + b.ph);
-    for (const lf of poolRefs.leaves) {
-      lf.m.position.set(
-        lf.x + 0.2 * Math.sin(t * 0.17 + lf.ph),
-        POOL.waterY + 0.042 + 0.012 * Math.sin(t * 1.4 + lf.ph),
-        lf.z + 0.13 * Math.cos(t * 0.13 + lf.ph * 1.3),
-      );
-      lf.m.rotation.set(0.02 * Math.sin(t * 1.2 + lf.ph), lf.ph + 0.3 * Math.sin(t * 0.3 + lf.ph), 0.02 * Math.cos(t * 1.1 + lf.ph));
-    }
-
-    // ---- koi ----
-    {
-      const ev = poolEventAt(t);
-      const camD = Math.hypot(camera.position.x - POOL.cx, camera.position.z - POOL.cz);
-      const scareBase = 1 - sstep(5.2, 8.4, camD);
-      const scare = scareBase * (0.15 + 0.85 * (0.5 + 0.5 * Math.sin(t * 0.5 - 1.2)));
-      const evNext = ev ? { x: ev.x, z: ev.z, age: ev.age + 0.07 } : null;
-      for (const k of poolRefs.koi) {
-        const p0 = koiPos(k, t, ev, scare, camera.position);
-        const p1 = koiPos(k, t + 0.07, evNext, scare, camera.position);
-        const dx = p1.x - p0.x, dz = p1.z - p0.z;
-        if (dx * dx + dz * dz > 1e-9) k.lastYaw = Math.atan2(dx, dz);
-        k.g.position.set(p0.x, p0.y, p0.z);
-        k.g.rotation.set(0, k.lastYaw || 0, 0.06 * Math.sin(t * 2.2 + k.ph));
-      }
-    }
-
     // ---- goldfish ----
     for (const f of gardenRefs.goldfish) {
       const a = f.ph + t * f.sp;
@@ -586,47 +494,9 @@ export function buildAnimation(scene) {
       f.g.rotation.y = Math.atan2(-vz, vx) + 0.18 * Math.sin(t * 5 + f.ph);
     }
 
-    // ---- turtle ----
-    {
-      const TG = poolRefs.turtle;
-      const u = mod(t, TU.P);
-      let x, y, z, ry;
-      if (u < 14) {
-        x = TU.A.x; z = TU.A.z; y = TU.restY + 0.004 * Math.sin(t * 2);
-        ry = TU.A.ry + 0.1 * Math.sin(t * 0.6) * sstep(0, 1.2, u);
-      } else if (u < 16) {
-        const k = (u - 14) / 2, e = sstep(0, 1, k);
-        x = lerp(TU.A.x, TU.W0.x, e); z = lerp(TU.A.z, TU.W0.z, e);
-        y = lerp(TU.restY, TU.swimY, sstep(0.12, 0.82, k));
-        ry = angLerp(TU.A.ry + 0.1 * Math.sin(t * 0.6), tuYaw(TU.a0), sstep(0, 0.55, k));
-      } else if (u < 28) {
-        const a = TU.a0 + ((u - 16) / 12) * Math.PI * 3;
-        const p = tuEll(a);
-        x = p.x; z = p.z; y = TU.swimY + 0.012 * Math.sin(t * 1.7);
-        ry = tuYaw(a);
-      } else if (u < 30) {
-        const k = (u - 28) / 2, e = sstep(0, 1, k);
-        x = lerp(TU.W1.x, TU.B.x, e); z = lerp(TU.W1.z, TU.B.z, e);
-        y = lerp(TU.swimY, TU.restY, sstep(0.3, 0.95, k));
-        ry = angLerp(tuYaw(TU.a1), TU.B.ry, sstep(0.1, 0.7, k));
-      } else if (u < 42) {
-        x = TU.B.x; z = TU.B.z; y = TU.restY + 0.004 * Math.sin(t * 2.1 + 1);
-        ry = TU.B.ry + 0.1 * Math.sin(t * 0.5 + 1) * sstep(0, 1.2, u - 30);
-      } else {
-        const k = (u - 42) / 4, e = sstep(0, 1, k);
-        x = lerp(TU.B.x, TU.A.x, e); z = lerp(TU.B.z, TU.A.z, e);
-        y = k < 0.5 ? lerp(TU.restY, TU.swimY, sstep(0, 0.3, k)) : lerp(TU.swimY, TU.restY, sstep(0.72, 1, k));
-        const idleB = TU.B.ry + 0.1 * Math.sin(t * 0.5 + 1);
-        const dirAB = Math.atan2(TU.A.x - TU.B.x, TU.A.z - TU.B.z);
-        ry = angLerp(angLerp(idleB, dirAB, sstep(0, 0.3, k)), TU.A.ry, sstep(0.7, 1, k));
-      }
-      TG.position.set(x, y, z);
-      TG.rotation.set(0, ry, 0.03 * Math.sin(t * 1.3));
-    }
-
     // ---- dragonfly ----
     {
-      const DG = poolRefs.dragonfly;
+      const DG = kinkakuRefs.dragonfly;
       const tt = mod(t - 4.7, DF.TC);
       const i = Math.min(5, Math.floor(tt / DF.SEG));
       const local = tt - i * DF.SEG;
@@ -656,7 +526,7 @@ export function buildAnimation(scene) {
       DG.position.set(x, y, z);
       DG.rotation.order = 'YXZ';
       DG.rotation.set(pitch, yaw, roll);
-      const wings = poolRefs.dragonflyWings;
+      const wings = kinkakuRefs.dragonflyWings;
       for (let wi = 0; wi < wings.length; wi++) {
         const side = wi < 2 ? -1 : 1;
         const w = wings[wi];
@@ -715,9 +585,9 @@ export function buildAnimation(scene) {
       if (al > L.landDur + 0.65) { putLeaf(L.im, L.i >> 1, 0, -60, 0, 0, 0, 0, 0.0001); continue; }
       const fade = 1 - sstep(L.landDur, L.landDur + 0.65, al);
       let x, y, z, rx, ry, rz;
-      if (L.mode === 'pool') {
-        x = L.lx + Math.cos(L.driftYaw) * 0.045 * al;
-        z = L.lz + Math.sin(L.driftYaw) * 0.045 * al;
+      if (L.mode === 'basin') {
+        x = L.lx + Math.cos(L.driftYaw) * 0.03 * al;
+        z = L.lz + Math.sin(L.driftYaw) * 0.03 * al;
         y = L.ly + 0.012 * Math.sin(t * 1.5 + L.ph) * sstep(0, 0.8, al);
         rx = 0.02 * Math.sin(t * 1.2 + L.ph);
         ry = L.ph + al * 0.12;
@@ -732,25 +602,24 @@ export function buildAnimation(scene) {
           rz = 0.04 * Math.cos(t * 2.7 + L.ph);
         } else {
           const alx = al - L.entryAge;
+          const [bx, bz] = KINKAKU.basin;
           if (alx < L.hop) {
             const k = alx / L.hop, e = sstep(0, 1, k);
             const se = streamAt(STREAM_LEN);
-            x = lerp(se.x, POOL_ENTRY.x, e);
-            z = lerp(se.z, POOL_ENTRY.z, e);
-            y = lerp(0.135, L.poolY, e) + 0.1 * Math.sin(Math.PI * k);
+            x = lerp(se.x, bx, e);
+            z = lerp(se.z, bz, e);
+            y = lerp(0.135, L.basinY, e) + 0.07 * Math.sin(Math.PI * k);
             ry = L.ph + k * 1.2;
             rx = 0.15 * Math.sin(Math.PI * k);
             rz = 0;
           } else {
             const ap = alx - L.hop;
-            const ux = POOL.cx - POOL_ENTRY.x, uz = POOL.cz - POOL_ENTRY.z, ul = Math.hypot(ux, uz) || 1;
-            const uxn = ux / ul, uzn = uz / ul;
-            const d = Math.min(1.7, 0.13 * ap);
-            const sw = sstep(0, 1.2, ap);
-            x = POOL_ENTRY.x + uxn * d + Math.cos(ap * 0.5 + L.ph) * 0.16 * sw;
-            z = POOL_ENTRY.z + uzn * d + Math.sin(ap * 0.42 + L.ph * 1.3) * 0.12 * sw;
-            y = L.poolY + 0.014 * Math.sin(t * 1.4 + L.ph);
-            ry = Math.atan2(uxn, uzn) + 0.4 * Math.sin(ap * 0.35 + L.ph);
+            const ang = L.ph + ap * 0.55;
+            const d = 0.24 + 0.12 * Math.sin(ap * 0.4 + L.ph);
+            x = bx + Math.cos(ang) * d;
+            z = bz + Math.sin(ang) * d;
+            y = L.basinY + 0.014 * Math.sin(t * 1.4 + L.ph);
+            ry = -ang + 0.4 * Math.sin(ap * 0.35 + L.ph);
             rx = 0.025 * Math.sin(t * 1.3 + L.ph);
             rz = 0.025 * Math.cos(t * 1.1 + L.ph);
           }
@@ -822,16 +691,16 @@ export function buildAnimation(scene) {
     }
     for (const im of leafMeshes) im.instanceMatrix.needsUpdate = true;
 
-    // ---- pool ripple rings ----
-    for (const r of poolRings) {
+    // ---- basin ripple rings ----
+    for (const r of basinRings) {
       const age = mod(t - r.t0, r.P);
       if (age < 2.6) {
         const k = age / 2.6;
         r.m.visible = true;
-        r.m.position.set(r.x, POOL.waterY + 0.035, r.z);
-        const sc = 0.22 + 1.3 * (1 - (1 - k) * (1 - k));
+        r.m.position.set(r.x, KINKAKU.basinY + 0.022, r.z);
+        const sc = 0.12 + 0.52 * (1 - (1 - k) * (1 - k));
         r.m.scale.set(sc, sc, 1);
-        r.mat.opacity = 0.78 * (1 - k) * (1 - 0.4 * cloud);
+        r.mat.opacity = 0.7 * (1 - k) * (1 - 0.4 * cloud);
       } else r.m.visible = false;
     }
 
