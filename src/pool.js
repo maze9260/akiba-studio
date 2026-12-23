@@ -131,16 +131,11 @@ export function buildPool(scene) {
   const g = group(scene, 0, 0, 0, 0, 'pool');
   const { cx, cz, R } = POOL;
   const cutLocal = POOL.cutZ - cz; // 3.8
-  const { shape, a0, arcLen } = pondShape(R, cutLocal);
-  // cylinder-theta equivalents for the arc (theta measured from +z toward +x)
-  const thStart = Math.PI / 2 - (Math.PI - a0); // -(PI/2 - a0) ... computed below robustly
-  // x = sin(th), z = cos(th): arc keeps z <= cutLocal*(R/R) i.e. cos(th) <= 3.8/5 -> th from 40.54deg down to -220.54deg
-  const thEnd = Math.asin(cutLocal / R); // 0.8636 rad = 49.46deg -> theta at chord end (+x side) = 90-49.46 = 40.54deg = 0.7076
-  const theta0 = -(Math.PI - thEnd); // -2.434? no...
-  // robust: chord points at theta = ±(PI/2 - a0) around +z; keep the complementary long arc: from +(PI/2 - a0) ... going backward through -PI
-  const chord = Math.PI / 2 - a0; // 0.7076
-  const thetaStart = -Math.PI - chord; // -3.8492
-  const thetaLength = Math.PI * 2 - 2 * chord; // 4.5568
+  const { shape, a0 } = pondShape(R, cutLocal);
+  // cylinder theta (x = sin, z = cos): keep the arc where cos(theta) <= cutLocal/R, i.e. theta in [chord, 2PI - chord]
+  const chord = Math.PI / 2 - a0; // half-angle of the arc cut away by the base front edge
+  const thetaStart = chord;
+  const thetaLength = Math.PI * 2 - 2 * chord;
 
   // --- tart base (golden crust solid) ---
   const baseGeo = new THREE.ExtrudeGeometry(shape, { depth: POOL.crustH, bevelEnabled: false, curveSegments: 28 });
@@ -160,13 +155,29 @@ export function buildPool(scene) {
   const r = rng(811);
   const n = 62;
   const rimA = [], rimB = [], rimC = [];
+  // keep every scallop behind the cut plane, accounting for its rotated ellipsoid z-extent
+  const zMax = POOL.cutZ - 0.03;
+  const rimPos = (rad, sx, sz, th) => {
+    const extZ = Math.hypot(sx * Math.sin(th), sz * Math.cos(th));
+    const z = Math.min(cz + Math.cos(th) * rad, zMax - extZ);
+    return [cx + Math.sin(th) * rad, z];
+  };
   for (let i = 0; i <= n; i++) {
     const th = thetaStart + (i / n) * thetaLength;
-    const x = cx + Math.sin(th) * (R + 0.04), z = cz + Math.cos(th) * (R + 0.04);
     const wave = 0.05 * Math.sin(i * 1.25);
-    if (i % 2 === 0) rimA.push({ p: [x, POOL.rimY - 0.03 + wave, z], r: [0, th, 0], s: [0.27 + r() * 0.04, 0.22, 0.3 + r() * 0.04] });
-    else rimB.push({ p: [x, POOL.rimY + 0.0 - wave * 0.5, z], r: [0, th, 0], s: [0.24 + r() * 0.03, 0.2, 0.26 + r() * 0.03] });
-    if (i % 3 === 0) rimC.push({ p: [cx + Math.sin(th) * (R - 0.03), POOL.rimY - 0.07, cz + Math.cos(th) * (R - 0.03)], r: [0, th, 0], s: [0.2, 0.13, 0.22] });
+    if (i % 2 === 0) {
+      const sx = 0.27 + r() * 0.04, sz = 0.3 + r() * 0.04;
+      const [x, z] = rimPos(R + 0.04, sx, sz, th);
+      rimA.push({ p: [x, POOL.rimY - 0.03 + wave, z], r: [0, th, 0], s: [sx, 0.22, sz] });
+    } else {
+      const sx = 0.24 + r() * 0.03, sz = 0.26 + r() * 0.03;
+      const [x, z] = rimPos(R + 0.04, sx, sz, th);
+      rimB.push({ p: [x, POOL.rimY + 0.0 - wave * 0.5, z], r: [0, th, 0], s: [sx, 0.2, sz] });
+    }
+    if (i % 3 === 0) {
+      const [x, z] = rimPos(R - 0.03, 0.2, 0.22, th);
+      rimC.push({ p: [x, POOL.rimY - 0.07, z], r: [0, th, 0], s: [0.2, 0.13, 0.22] });
+    }
   }
   const rimGeo = new THREE.SphereGeometry(1, 10, 7);
   instanced(g, rimGeo, P.crust, rimA, { ol: 1.3 });
