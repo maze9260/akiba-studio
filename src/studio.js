@@ -149,9 +149,21 @@ function buildWalls(g) {
   const glassMat = new THREE.MeshBasicMaterial({ color: 0xd4ecf4, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
   const winGlass = add(wallG, new THREE.CircleGeometry(winR, 28), glassMat, -8.28, winY, winZ, { ry: Math.PI / 2, cast: false, recv: false });
 
-  // ---- left wall: cut open at the base edge, only a low stub remains ----
-  box(wallG, 0.12, 0.34, z1 - z0 - 0.1, T(0xe8dcc6), x0 + 0.02, PLAT_Y + 0.17, cz, { ol: 1.5 });
-  box(wallG, 0.14, 0.1, z1 - z0 - 0.1, P.wood, x0 + 0.02, PLAT_Y + 0.39, cz, { ol: 1.4 });
+  // ---- left wall (plaster, wainscot and a wooden lattice window) ----
+  box(wallG, 0.1, wallH - 0.2, z1 - z0 - 0.16, plaster, x0 + 0.02, PLAT_Y + (wallH - 0.2) / 2, cz, { ol: false });
+  box(wallG, 0.06, 0.42, z1 - z0 - 0.1, T(0x5c4030), x0 - 0.03, PLAT_Y + 0.21, cz, { ol: 1.2 });
+  box(wallG, 0.08, 0.06, z1 - z0 - 0.1, P.wood, x0 - 0.04, PLAT_Y + 0.45, cz, { ol: 1.2 });
+  box(wallG, 0.08, 0.08, z1 - z0 - 0.1, P.wood, x0 - 0.04, PLAT_Y + 1.98, cz, { ol: 1.2 });
+  {
+    const lwY = PLAT_Y + 1.85, lwZ = cz - 0.1, lwW = 1.5, lwH = 0.92;
+    box(wallG, 0.07, 0.09, lwW + 0.12, woodC, x0 - 0.05, lwY + lwH / 2 + 0.045, lwZ, { ol: 1.3 });
+    box(wallG, 0.07, 0.09, lwW + 0.12, woodC, x0 - 0.05, lwY - lwH / 2 - 0.045, lwZ, { ol: 1.3 });
+    box(wallG, 0.07, lwH + 0.18, 0.09, woodC, x0 - 0.05, lwY, lwZ - lwW / 2 - 0.045, { ol: 1.3 });
+    box(wallG, 0.07, lwH + 0.18, 0.09, woodC, x0 - 0.05, lwY, lwZ + lwW / 2 + 0.045, { ol: 1.3 });
+    add(wallG, new THREE.PlaneGeometry(lwW, lwH), T(0xf3e3bd, { emissive: 0xffc864, emissiveIntensity: 0.3 }), x0 - 0.06, lwY, lwZ, { ry: -Math.PI / 2, ol: false, cast: false });
+    for (let k = -3; k <= 3; k++) box(wallG, 0.035, lwH, 0.035, woodC, x0 - 0.065, lwY, lwZ + k * (lwW / 7), { ol: 1.0 });
+    for (let k = -1; k <= 1; k++) box(wallG, 0.035, 0.035, lwW, woodC, x0 - 0.065, lwY + k * (lwH / 3.2), lwZ, { ol: 1.0 });
+  }
 
   // ---- front: sliding glass doors + ranma ----
   const doorTop = PLAT_Y + 2.02;
@@ -235,10 +247,28 @@ function buildRoof(g) {
   box(roofG, 0.34, 0.42, 0.4, P.tileDark, bx - roofW / 2 + 0.02, ridgeY + 0.28, ridgeZ, { ol: 1.7 });
   box(roofG, 0.34, 0.42, 0.4, P.tileDark, bx + roofW / 2 - 0.02, ridgeY + 0.28, ridgeZ, { ol: 1.7 });
 
-  // ---- exposed roof frame (front half removed) ----
+  // ---- front slope (tiled, mirrors the back slope) ----
   const frAng = Math.atan2(ridgeY - eaveY, eaveZ - ridgeZ); // ~0.385
   const frLen = Math.hypot(ridgeY - eaveY, eaveZ - ridgeZ);
   const frMidZ = (ridgeZ + eaveZ) / 2, frMidY = (ridgeY + eaveY) / 2;
+  const frTex = tex.tile.clone(); frTex.needsUpdate = true;
+  frTex.wrapS = frTex.wrapT = THREE.RepeatWrapping; frTex.repeat.set(6, 2.2 * (frLen / backLen));
+  const frTileMat = new THREE.MeshToonMaterial({ color: 0xffffff, map: frTex });
+  const frontSlope = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.14, frLen), [tileDark, tileDark, frTileMat, tileDark, tileDark, tileDark]);
+  frontSlope.position.set(bx, frMidY + 0.05, frMidZ);
+  frontSlope.rotation.x = frAng;
+  frontSlope.castShadow = true; frontSlope.receiveShadow = true;
+  roofG.add(frontSlope);
+  outline(frontSlope, 1.8);
+
+  // eave-end round tiles (瓦当) along front eave
+  const fDiscItems = [];
+  for (let x = bx - roofW / 2 + 0.14; x <= bx + roofW / 2 - 0.1; x += 0.36) {
+    fDiscItems.push({ p: [x, eaveY + 0.02, eaveZ + 0.04], r: [Math.PI / 2 - frAng * 0.15, 0, 0], s: [0.085, 0.05, 0.085] });
+  }
+  instanced(roofG, new THREE.CylinderGeometry(1, 1, 1, 10), P.tileLight, fDiscItems, { ol: 1.1, cast: false });
+
+  // ---- rafters & purlins of the front slope (seen from under the eave) ----
   const rafGeo = new THREE.BoxGeometry(0.08, 0.11, frLen + 0.1);
   const rafItems = [];
   for (let x = x0 - 0.15; x <= x1 + 0.3; x += 0.86) {
@@ -258,12 +288,15 @@ function buildRoof(g) {
   box(roofG, 0.14, eaveY - PLAT_Y - 0.1, 0.14, woodC, -10.2, (eaveY + PLAT_Y) / 2, 0.42, { ol: 1.6 });
   box(roofG, 0.14, eaveY - PLAT_Y - 0.1, 0.14, woodC, -6.1, (eaveY + PLAT_Y) / 2, -4.75, { ol: 1.6 });
 
-  // gable end panels (only back half remains -> right triangles)
+  // gable end panels (full house profile tucked under both slopes)
   const mkGable = (gx) => {
+    const yb = PLAT_Y + 2.2;
     const sh = new THREE.Shape();
-    sh.moveTo(backEaveZ, PLAT_Y + 2.2);
-    sh.lineTo(ridgeZ, PLAT_Y + 2.2);
-    sh.lineTo(ridgeZ, ridgeY - 0.15);
+    sh.moveTo(backEaveZ, yb);
+    sh.lineTo(eaveZ, yb);
+    sh.lineTo(eaveZ, eaveY - 0.05);
+    sh.lineTo(ridgeZ, ridgeY - 0.12);
+    sh.lineTo(backEaveZ, backEaveY - 0.05);
     sh.closePath();
     const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false });
     // shape x -> world z, shape y -> world y, extrude -> world x

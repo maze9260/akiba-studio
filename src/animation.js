@@ -50,9 +50,13 @@ function nearestOnStream(x, z) {
 
 // ---------------- where a falling leaf comes to rest ----------------
 function surfaceAt(x, z) {
-  if (x > -14.975 && x < -7.825 && z > S.backEaveZ && z < S.ridgeZ) {
-    const k = (S.ridgeZ - z) / (S.ridgeZ - S.backEaveZ);
-    return { y: S.ridgeY - (S.ridgeY - S.backEaveY) * k + 0.12, kind: 'roof' };
+  if (x > -14.975 && x < -7.825 && z > S.backEaveZ && z < S.eaveZ) {
+    if (z <= S.ridgeZ) {
+      const k = (S.ridgeZ - z) / (S.ridgeZ - S.backEaveZ);
+      return { y: S.ridgeY - (S.ridgeY - S.backEaveY) * k + 0.12, kind: 'roof' };
+    }
+    const k = (z - S.ridgeZ) / (S.eaveZ - S.ridgeZ);
+    return { y: S.ridgeY - (S.ridgeY - S.eaveY) * k + 0.12, kind: 'roof' };
   }
   const kr = kinkakuRoofY(x, z);
   if (kr !== null) return { y: kr + 0.03, kind: 'roof' };
@@ -67,7 +71,7 @@ function surfaceAt(x, z) {
 function landFrom(x0, y0, z0, dx, dz) {
   let lx = x0 + dx, lz = z0 + dz;
   const s0 = surfaceAt(lx, lz);
-  if (s0.kind === 'roof' && lx > -14.975 && lx < -7.825 && lz > S.backEaveZ && lz < S.ridgeZ && y0 < s0.y + 0.5) {
+  if (s0.kind === 'roof' && lx > -14.975 && lx < -7.825 && lz > S.backEaveZ && lz < S.eaveZ && y0 < s0.y + 0.5) {
     // blown out in front of the eave instead of settling unseen on the tiles
     lz = 0.95 + (Math.abs(x0 * 3.7 + z0 * 1.9) % 1) * 0.75;
   }
