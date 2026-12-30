@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { P, T, PLATEAU_Y, add, box, cyl, sph, cone, plane, torus, group, outline, instanced, canvasTex, glow, basic, rng, hex, rr } from './core.js';
 import { tex } from './textures.js';
 import { ginkgo, cedar, leafGinkgoGeo, mossMound, bush, spiderLilyCluster } from './plants.js';
@@ -139,9 +140,33 @@ function pavingTex(rows, seed = 7) {
 }
 
 // ---------------- build ----------------
-export function buildShrine(scene) {
+const TORII_MATS = {
+  vermilion: { c: P.vermilion, ol: 1.7 }, vermilion_faded: { c: P.vermilionFaded, ol: 1.7 },
+  vermilion_deep: { c: P.vermilionDeep, ol: 1.7 }, black: { c: 0x2b2529, ol: 1.5 }, gold: { c: 0xc9a24a, ol: 1.3 },
+};
+async function loadTorii(T0) {
+  const gltf = await new GLTFLoader().loadAsync(new URL('../assets/torii.glb', import.meta.url).href);
+  const src = [];
+  gltf.scene.traverse((o) => { if (o.isMesh) src.push(o); });
+  for (const o of src) {
+    const info = TORII_MATS[o.material.name];
+    if (!info) { console.warn('torii: unknown material', o.material.name); continue; }
+    const geo = o.geometry;
+    if (!geo.getAttribute('uv')) {
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count * 2), 2));
+    }
+    const m = new THREE.Mesh(geo, T(info.c));
+    m.name = 'tv:' + o.material.name;
+    m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale);
+    m.castShadow = true; m.receiveShadow = true;
+    T0.add(m);
+    outline(m, info.ol);
+  }
+}
+
+export async function buildShrine(scene) {
   const g = group(scene, 0, 0, 0, 0, 'shrine');
-  buildSando(g);
+  await buildSando(g);
   buildStairs(g);
   buildStairLanterns(g);
   buildChozuya(g);
@@ -157,7 +182,7 @@ export function buildShrine(scene) {
 }
 
 // ---------------- sando, torii, name pillar, paper lanterns ----------------
-function buildSando(g) {
+async function buildSando(g) {
   const X = SHRINE.sandoX;
   // gravel shoulder + paving
   const gravMat = T(0xffffff, { map: tex.gravel });
@@ -176,22 +201,8 @@ function buildSando(g) {
 
   // --- torii ---
   const T0 = group(g, X, 0, SHRINE.toriiZ, 0, 'torii');
-  const V = P.vermilion, VF = P.vermilionFaded, VD = P.vermilionDeep, BLK = 0x2b2529;
-  for (const s of [-1, 1]) {
-    // black foot + collar
-    cyl(T0, 0.31, 0.36, 0.82, BLK, s * 1.58, 0.41, 0, { seg: 14, ol: 1.7 });
-    torus(T0, 0.3, 0.045, BLK, s * 1.58, 0.84, 0, { rx: Math.PI / 2, seg: 14, rseg: 6, ol: 1.3 });
-    // faded lower band, vermilion shaft
-    cyl(T0, 0.25, 0.275, 0.7, VF, s * 1.58 - s * 0.012, 1.2, 0, { seg: 14, ol: 1.7 });
-    const sh = cyl(T0, 0.235, 0.255, 4.1, V, s * 1.58 - s * 0.05, 3.65, 0, { seg: 14, ol: 1.7 });
-    sh.rotation.z = s * 0.024;
-    // wedge blocks on nuki
-    box(T0, 0.14, 0.2, 0.3, VD, s * 1.86, 4.5, 0, { ol: 1.3 });
-  }
-  // nuki (tie beam)
-  box(T0, 4.55, 0.3, 0.24, V, 0, 4.52, 0, { ol: 1.7 });
+  await loadTorii(T0);
   // gakuzuka + plaque
-  box(T0, 0.42, 0.72, 0.2, V, 0, 5.03, 0, { ol: 1.5 });
   const plaqueTex = canvasTex(256, 320, (ctx, w, h) => {
     ctx.fillStyle = '#2c2420'; ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 10; ctx.strokeRect(12, 12, w - 24, h - 24);
@@ -202,14 +213,6 @@ function buildSando(g) {
   });
   const plaque = box(T0, 0.62, 0.8, 0.08, P.woodDark, 0, 5.08, 0.2, { ol: 1.5 });
   plane(T0, 0.56, 0.74, T(0xffffff, { map: plaqueTex }), 0, 5.08, 0.245);
-  // shimaki + kasagi (curved top lintel)
-  box(T0, 5.1, 0.2, 0.36, V, 0, 5.62, 0, { ol: 1.7 });
-  box(T0, 4.75, 0.24, 0.5, VD, 0, 5.9, 0, { ol: 1.7 });
-  box(T0, 4.8, 0.09, 0.54, BLK, 0, 6.05, 0, { ol: 1.5 });
-  for (const s of [-1, 1]) {
-    const e1 = box(T0, 1.15, 0.24, 0.5, VD, s * 2.82, 5.98, 0, { rz: s * 0.16, ol: 1.7 });
-    box(T0, 1.15, 0.09, 0.54, BLK, s * 2.86, 6.14, 0, { rz: s * 0.16, ol: 1.5 });
-  }
   // shimenawa rope + shide
   const ropePts = [
     new THREE.Vector3(-1.42, 4.18, 0.18), new THREE.Vector3(-0.72, 3.88, 0.28),
