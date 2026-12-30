@@ -12,6 +12,7 @@ import { buildKinkaku } from './kinkaku.js';
 import { buildGarden } from './garden.js';
 import { buildAnimation } from './animation.js';
 import { optimizeStatics } from './optimize.js';
+import { resizePost, renderPost, post } from './post.js';
 
 // ---------- build scene ----------
 buildAtmosphere();
@@ -38,7 +39,7 @@ function applyTime(t, dt) {
 
 function renderAt(t) {
   applyTime(t, 0);
-  renderer.render(scene, camera);
+  renderPost();
 }
 
 // ---------- UI & viewpoints ----------
@@ -46,10 +47,11 @@ let ui = null;
 initViewpoints((v) => { if (ui) ui.setActive(v); });
 ui = initUI();
 initTour();
-resize();
-window.addEventListener('resize', resize);
+function onResize() { resize(); resizePost(); }
+onResize();
+window.addEventListener('resize', onResize);
 if (window.ResizeObserver) {
-  new ResizeObserver(() => resize()).observe(document.documentElement);
+  new ResizeObserver(() => onResize()).observe(document.documentElement);
 }
 
 // ---------- interactive loop ----------
@@ -61,7 +63,7 @@ function tick(dt) {
     app.t += dt;
     applyTime(app.t, dt);
     controls.update();
-    renderer.render(scene, camera);
+    renderPost();
     frameCount++;
   }
   lastTick = performance.now();
@@ -103,7 +105,7 @@ window.videoExport = {
     tourApply(t, exportState.fps);
     // apply other updaters at the exported time (tour controls the camera)
     applyTime(t, 0);
-    renderer.render(scene, camera);
+    renderPost();
   },
   end() {
     if (!exportState) return;
@@ -124,7 +126,7 @@ async function postShot(name) {
   return r.json();
 }
 window.__app = {
-  app, scene, camera, controls, renderer, setViewpoint, getCurrentViewpoint,
+  app, scene, camera, controls, renderer, setViewpoint, getCurrentViewpoint, post,
   get frameCount() { return frameCount; },
   tourPose(t) {
     const info = tourInfo(t);
@@ -132,24 +134,24 @@ window.__app = {
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
     return { info, p: camera.position.toArray(), f: f.toArray() };
   },
-  renderAt(t) { applyTime(t, 0); controls.update(); renderer.render(scene, camera); },
+  renderAt(t) { applyTime(t, 0); controls.update(); renderPost(); },
   async snap(name) {
     controls.update();
     applyTime(app.t, 0);
-    renderer.render(scene, camera);
+    renderPost();
     return postShot(name);
   },
   async snapAt(name, t) {
     tourApply(t, 30);
     applyTime(t, 0);
-    renderer.render(scene, camera);
+    renderPost();
     return postShot(name);
   },
   async snapView(name, id, t = 0) {
     setViewpoint(id, true);
     applyTime(t, 0);
     controls.update();
-    renderer.render(scene, camera);
+    renderPost();
     return postShot(name);
   },
 };
